@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#40c8f8">
+<title>Tide Run 3D • Twin Slides</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="preload" href="assets/Display.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="menu">
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4q0-3 3-1.6L21 10q2.7 2 0 4L8 21.6Q5 23 5 20Z"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9H6L12 4V20L6 15H3Z" fill="currentColor"/><path d="M16 8q3 4 0 8M19 4q6 8 0 16"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9H6L12 4V20L6 15H3Z" fill="currentColor"/><path d="M16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 4H2Q2 12 8 12M18 4H22Q22 12 16 12M12 15V20M8 21H16"/><path d="M6 3H18Q18 15 12 15Q6 15 6 3Z" fill="currentColor"/></symbol>
+<symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9c0-4 7-4 6 0 0 2-3 2-3 4m0 3.5v.2"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
+</defs></svg>
+<main>
+<div id="world"><canvas id="scenery"></canvas><canvas id="motion"></canvas></div>
+<div id="home">
+<h1 aria-label="Tide Run 3D"><span data-word="TIDE">TIDE</span> <span data-word="RUN">RUN</span><b>3D</b></h1>
+<div id="menu">
+<div class="record"><svg><use href="#cup"/></svg>Best <strong id="best">0</strong></div>
+<button class="primary" id="start"><svg><use href="#play"/></svg>Play</button>
+<button id="help"><svg><use href="#question"/></svg>How to play</button>
+</div>
+</div>
+<div id="hud" hidden>
+<div id="stats"><div>LEVEL <strong id="level"></strong></div><div>RETURNS <strong id="score"></strong></div><div><span id="next">NEXT BALL</span> <strong id="timer"></strong></div><i></i></div>
+<div id="tip" role="status"></div>
+</div>
+<div id="controls">
+<button id="audio" class="round" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
+<button id="pause" class="round" aria-label="Pause" hidden><svg><use href="#bars"/></svg></button>
+</div>
+<div id="shade" hidden>
+<section role="dialog" aria-modal="true" aria-labelledby="title">
+<h2 id="title"></h2>
+<div id="message"></div>
+<button class="primary" id="continue"></button>
+<button id="back">Main menu</button>
+</section>
+</div>
+<div id="loading">Loading the slides…</div>
+</main>
+<script type="module">import("./game.js").catch(error=>{document.querySelector("#loading").textContent="Could not load Tide Run 3D. Please reload in a browser with WebGL 2 enabled.";console.error(error)})</script>
+</body>
+</html>
