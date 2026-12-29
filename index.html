@@ -7,7 +7,7 @@
 <title>Tide Run 3D • Twin Slides</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/Display.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=maps1">
 </head>
 <body data-mode="menu">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -23,7 +23,14 @@
 <div id="world"><canvas id="scenery"></canvas><canvas id="motion"></canvas></div>
 <div id="home">
 <h1 aria-label="Tide Run 3D"><span data-word="TIDE">TIDE</span> <span data-word="RUN">RUN</span><b>3D</b></h1>
-<button id="course" title="Change course" aria-label="Switch course">Twin Slides</button>
+<label id="picker">
+  <span>Map</span>
+  <select id="course">
+    <option value="slides">Twin Slides</option>
+    <option value="spiral">Spiral Tower</option>
+    <option value="canyon">Canyon Crossing</option>
+  </select>
+</label>
 <div id="menu">
 <div class="record"><svg><use href="#cup"/></svg>Best <strong id="best">0</strong></div>
 <button class="primary" id="start"><svg><use href="#play"/></svg>Play</button>
@@ -46,8 +53,8 @@
 <button id="back">Main menu</button>
 </section>
 </div>
-<div id="loading">Loading the slides…</div>
+<div id="loading">Loading the map…</div>
 </main>
-<script type="module">import("./game.js").catch(error=>{document.querySelector("#loading").textContent="Could not load Tide Run 3D. Please reload in a browser with WebGL 2 enabled.";console.error(error)})</script>
+<script type="module">import("./game.js?v=maps1").catch(error=>{document.querySelector("#loading").textContent="Could not load Tide Run 3D. Please reload in a browser with WebGL 2 enabled.";console.error(error)})</script>
 </body>
 </html>

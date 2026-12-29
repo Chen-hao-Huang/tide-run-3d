@@ -1,7 +1,7 @@
-import {layout,draw,burst,inlet,outlet,radius,ballPoint} from './park.js'
+import {layout,draw,burst,inlet,outlet,radius,ballPoint} from './park.js?v=maps1'
 const $=id=>document.getElementById(id)
 const ui={level:$('level'),score:$('score'),timer:$('timer'),tip:$('tip'),progress:document.querySelector('#stats i')}
-const courses=['slides','spiral','canyon']
+const courses=Array.from($('course').options,option=>option.value)
 let course=Math.max(0,courses.indexOf(new URLSearchParams(location.search).get('track')))
 let tower=course===1
 let state='menu',points=0,level=1,seconds=0,balls=[],best=0,last=0,notice='',until=0
@@ -37,16 +37,18 @@ function setState(mode){
   $('best').textContent=best
 }
 function home(){
-  $('course').textContent=['Twin Slides','Spiral Tower','Canyon Switchbacks'][course]
-  balls=[];add(0,tower?.067:.332);add(1,tower?.704:.581)
+  $('course').selectedIndex=course
+  document.title='Tide Run 3D • '+$('course').selectedOptions[0].text
+  balls=[];add(0,tower?.067:course===2?.41:.332);add(1,tower?.704:course===2?.62:.581)
   setState('menu');layout(true,tower,course===2);draw(balls,0,0)
 }
-$('course').onclick=e=>{
-  const btn=$('course')
-  const previous=e.detail&&e.clientX<btn.getBoundingClientRect().left+btn.offsetWidth*.22
-  course=(course+(previous?2:1))%3
-  tower=course===1;sfx('tap')
-  history.replaceState(null,'',course?'?track='+courses[course]:location.pathname)
+$('course').onchange=()=>{
+  course=$('course').selectedIndex
+  tower=course===1
+  sfx('tap')
+  const url=new URL(location.href)
+  url.searchParams.set('track',courses[course])
+  history.replaceState(null,'',url)
   home()
 }
 function start(){

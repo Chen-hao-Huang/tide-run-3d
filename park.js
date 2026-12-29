@@ -52,8 +52,11 @@ function atScreen(x,y){
 function track(lane,t){
   if(spiral)return V(...route(lane,t)).multiply(V(1,heightScale,1))
   if(canyon){
-    const a=5*PI*t
-    return V((lane?1:-1)*(span+amplitude*Math.sin(a)*(1+.17*Math.cos(a)**2)),6.72-5.75*t,(t-.5-.57*Math.sin(2*a)/(10*PI))*length)
+    // The lanes trade sides twice. Alternate the high lane at each crossing.
+    const a=2*PI*t, side=lane?1:-1
+    const bend=Math.cos(a)*(1+.36*Math.sin(PI*t)+.36*Math.sin(a)**2)
+    const lift=side*.91*Math.sin(a)**3
+    return V(side*span*bend,6.72-5.75*t+lift,(t-.5)*length)
   }
   const x=(lane?1:-1)*(span+amplitude*Math.sin(4*PI*t))
   return V(x,6.72-5.75*t,(t-.5-.38*Math.sin(8*PI*t)/(8*PI))*length)
@@ -75,7 +78,7 @@ function chute(l){
   ]
   let pos=[],cols=[],idx=[],rails=[[],[]],n=section.length
   for(let i=0;i<=sections;i++){
-    const cut=canyon?.018:.026,t=cut+(1-2*cut)*i/sections,p=track(l,t),{right,up}=cross(l,t)
+    const cut=canyon?.039:.026,t=cut+(1-2*cut)*i/sections,p=track(l,t),{right,up}=cross(l,t)
     p.y-=Math.max(0,1-Math.min(i,sections-i)/11)*.42*width
     section.forEach(([x,y,col],j)=>{
       const v=p.clone().addScaledVector(right,x*r).addScaledVector(up,y*r)
@@ -91,7 +94,7 @@ function chute(l){
   mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,userData:{transient:true}}),V())
   rails.forEach(pts=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),420,.097*r,8,false),white,V()))
   // Painted direction markings in the bed of the slide.
-  for(let t of (canyon?[.19,.39,.59,.79]:[.238,.488,.738])){
+  for(let t of (canyon?[.14,.4,.59,.85]:[.238,.488,.738])){
     for(let j=0;j<2;j++){
       const a=t+j*.013, {right,up}=cross(l,a),p=track(l,a).addScaledVector(up,-.255*r)
       const forward=right.clone().cross(up)
@@ -150,8 +153,8 @@ function deck(end){
   }
 }
 function support(l,t){
-  const p=track(l,t);post(offset(p,0,-.42*width,0),.126*width)
-  cylinder(offset(p,0,-.476*width,0),.32*width,.14*width,deep[l])
+  const p=track(l,t);post(offset(p,0,(canyon?-.54:-.42)*width,0),.126*width)
+  cylinder(offset(p,0,(canyon?-.59:-.476)*width,0),.32*width,.14*width,deep[l])
 }
 function shadows(c){
   // Broad projected shadows on the lagoon floor.
@@ -169,7 +172,7 @@ function shadows(c){
     c.stroke()
   }
   c.restore()
-  for(let l=0;l<2;l++)for(let t of (canyon?[.1,.3,.5,.7,.9]:[.125,.375,.625,.875])){
+  for(let l=0;l<2;l++)for(let t of (canyon?[.13,.36,.53,.67,.87]:[.125,.375,.625,.875])){
     const p=track(l,t), q=project(V(p.x,0,p.z)),s=Math.abs(q.x-project(V(p.x+.47,0,p.z)).x)
     c.strokeStyle='#cbffffa6';c.lineWidth=2;c.beginPath();c.ellipse(q.x,q.y,s,s*.32,0,.18,5.5);c.stroke()
   }
@@ -268,8 +271,8 @@ function makeTower(){
   for(let s of [-1,1])box(offset(inlet,s*.15,.66,0),.439,.139,.159,0xffcf15).rotation.z=s*.67
 }
 // Bake transforms into one indexed geometry and keep the depth buffer live
-// for the balls that pass behind other levels of the tower.
-function batchTower(){
+// for balls that pass under bridges or behind another level of rails.
+function batchCourse(){
   let pos=[],normal=[],cols=[],indices=[]
   const parts=park.children.filter(o=>o.isMesh)
   for(const part of parts){
@@ -278,15 +281,18 @@ function batchTower(){
     for(let i=0;i<at.position.count;i++){
       pos.push(at.position.getX(i),at.position.getY(i),at.position.getZ(i))
       normal.push(at.normal.getX(i),at.normal.getY(i),at.normal.getZ(i))
-      cols.push(part.material.color.r,part.material.color.g,part.material.color.b)
+      if(at.color)cols.push(at.color.getX(i),at.color.getY(i),at.color.getZ(i))
+      else cols.push(part.material.color.r,part.material.color.g,part.material.color.b)
     }
-    for(let i=0;i<geo.index.count;i++)indices.push(base+geo.index.getX(i))
+    const count=geo.index?.count??at.position.count
+    for(let i=0;i<count;i++)indices.push(base+(geo.index?geo.index.getX(i):i))
     park.remove(part);geo.dispose()
+    if(part.material.userData.transient)part.material.dispose()
   }
   const geo=new T.BufferGeometry()
   for(const [key,arr] of [['position',pos],['normal',normal],['color',cols]])geo.setAttribute(key,new T.Float32BufferAttribute(arr,3))
   geo.setIndex(indices)
-  return mesh(geo,new T.MeshPhongMaterial({vertexColors:true,userData:{transient:true}}),V())
+  return mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,userData:{transient:true}}),V())
 }
 function frameTower(home){
   heightScale=mobile&&!home?1.27:1
@@ -295,7 +301,7 @@ function frameTower(home){
   camera.lookAt(target);camera.updateMatrixWorld();camera.clearViewOffset()
   camera.aspect=w/h;camera.fov=28;camera.updateProjectionMatrix()
   makeTower()
-  const bulk=batchTower()
+  const bulk=batchCourse()
   if(mobile&&!home)bulk.geometry.scale(1,1.27,1)
   const coords=bulk.geometry.attributes.position,q=V()
   let x0=w,y0=h,x1=0,y1=0
@@ -339,7 +345,7 @@ export function layout(home,tower=spiral,desert=canyon){
   camera.clearViewOffset()
   camera.aspect=aspect;camera.fov=26;camera.updateProjectionMatrix()
   const a=project(track(0,0)),b=project(track(0,1))
-  const edge=project(track(1,canyon?.9:.625)).x-w/2+Math.abs(project(V(trackRadius*1.5,0,3)).x-w/2)
+  const edge=canyon?Math.max(project(track(0,.5)).x,project(track(1,1)).x)-w/2+Math.abs(project(V(width*1.46,0,5)).x-w/2):project(track(1,.625)).x-w/2+Math.abs(project(V(trackRadius*1.5,0,3)).x-w/2)
   const top=home?(mobile?.253:.144):Math.max(.17,Math.min(.25,106/h))
   const bottom=home?(mobile?.708:.885):1-Math.max(.125,Math.min(.23,83/h))
   const factor=Math.min((bottom-top)*h/(b.y-a.y),w*(mobile?.472:home?.289:.46)/edge)
@@ -352,12 +358,18 @@ export function layout(home,tower=spiral,desert=canyon){
   deck(0);deck(1)
   for(let l=0;l<2;l++){
     chute(l);station(l,0);station(l,1)
-    for(let t of (canyon?[.1,.3,.5,.7,.9]:[.125,.375,.625,.875]))support(l,t)
+    for(let t of (canyon?[.13,.36,.53,.67,.87]:[.125,.375,.625,.875]))support(l,t)
   }
-  gpu.render(park,camera)
-  ctx.drawImage(canvas,0,0,w,h)
-  free(park);park=null
-  actors=group=lit()
+  if(canyon){
+    batchCourse()
+    actors=group=park
+  }else{
+    gpu.render(park,camera)
+    ctx.drawImage(canvas,0,0,w,h)
+    free(park)
+    actors=group=lit()
+  }
+  park=null
   guides=[buildGuide(0),buildGuide(1)]
   starts=[0,1].map(l=>project(track(l,0)));ends=[0,1].map(l=>project(track(l,1)))
   lanes=[0,1].map(l=>{
