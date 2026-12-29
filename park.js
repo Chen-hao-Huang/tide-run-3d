@@ -1,5 +1,5 @@
-import {route,rail,distances} from './tower.js'
-const travel=[distances(0),distances(1)]
+import {route,rail,distances,supports,fork} from './tower.js?v=exits1'
+let twin=false,travel
 let canyon=false,heightScale=1,spiral=false
 import * as T from './assets/three.module.min.js'
 import {lagoon} from './lagoon.js'
@@ -50,7 +50,7 @@ function atScreen(x,y){
   return pt.sub(camera.position).normalize().multiplyScalar(23).add(camera.position)
 }
 function track(lane,t){
-  if(spiral)return V(...route(lane,t)).multiply(V(1,heightScale,1))
+  if(spiral)return V(...route(lane,t,twin)).multiply(V(1,heightScale,1))
   if(canyon){
     // The lanes trade sides twice. Alternate the high lane at each crossing.
     const a=2*PI*t, side=lane?1:-1
@@ -201,7 +201,7 @@ const darkBall=new T.MeshPhongMaterial({color:0x121627,shininess:45,specular:0xf
 function createBall(l){
   const sphere=mesh(new T.SphereGeometry(.505*width,40,28),ballPaint[l],V())
   const shadow=mesh(new T.PlaneGeometry(3.2*width,1.6*width),contact,V())
-  const countdown=mesh(new T.RingGeometry(width*(spiral?1.22:1.075),width*(spiral?1.42:1.19),96,1,PI/2),new T.MeshBasicMaterial({color:0xffffff,userData:{transient:true}}),V())
+  const countdown=mesh(new T.RingGeometry(width*(spiral?1.4:1.075),width*(spiral?1.62:1.19),96,1,PI/2),new T.MeshBasicMaterial({color:0xffffff,userData:{transient:true}}),V())
   countdown.visible=false;shadow.visible=false;return {sphere,shadow,countdown}
 }
 function buildGuide(l){
@@ -210,21 +210,21 @@ function buildGuide(l){
 }
 function makeTower(){
   const ivory=0xffedc6, pewter=0x718490, brass=0xf6b248
-  const point=(l,t,s=0)=>V(...rail(l,t,s))
-  const board=V(-.4,-.22,.34)
+  const point=(l,t,s=0)=>V(...rail(l,t,s,twin))
+  const board=V(twin?0:-.4,-.22,.34)
   box(board,10.6,.36,10.5,0x834328)
   for(let i=0;i<14;i++)box(offset(board,0,.225,(i-6.5)*.743),10.52,.104,.733,[0xc48241,0xe19750,0xd48c43][i%3])
-  for(const x of [-5.3,4.5])for(const z of [-4.51,5.14])cylinder(V(x,.066,z),.075,.05,brass)
+  for(const x of [board.x-4.9,board.x+4.9])for(const z of [-4.51,5.14])cylinder(V(x,.066,z),.075,.05,brass)
   for(let l=0;l<2;l++){
-    const start=l?.485:0
+    const start=l?fork(twin):0
     for(let sign of [-1,1]){
-      const n=l?425:1250
+      const n=l?760:1120
       const pts=Array.from({length:n+1},(_,k)=>point(l,start+(1-start)*k/n,sign*.232))
       const path=new T.CatmullRomCurve3(pts)
       mesh(new T.TubeGeometry(path,n,.056,8,false),ivory,V())
     }
     // Narrow U-shaped rail ties under the rolling surface.
-    for(let t=start+.021;t<.996;t+=!l&&t>.925?.004:.019){
+    for(let t=start+.021;t<.996;t+=.017){
       const p=point(l,t),q=point(l,t,.23).sub(p)
       let tie=box(offset(p,0,-.125,0),.6,.085,.142,pewter)
       tie.rotation.y=Math.atan2(-q.z,q.x)
@@ -234,35 +234,26 @@ function makeTower(){
       }
     }
   }
-  // Three sets of stanchions, with collars at each revolution.
-  for(let [l,start,increment] of [[0,.025,.184],[0,.562,.1472],[1,.562,.1472]]){
-    for(let i=0;i<4;i++){
-      const t=start+increment*(.07+i*.25),p=point(l,t,.43)
-      const center=point(l,t),out=p.clone().sub(center)
-      if(Math.hypot(p.x+.28,p.z-2)<.35)continue
-      cylinder(V(p.x,p.y*.5,p.z),.095,p.y+.29,pewter)
-      cylinder(V(p.x,.136,p.z),.185,.17,pewter,.295)
-      cylinder(offset(p,0,.16,0),.103,.075,ivory)
-      for(let j=0;j<(i<2?3:2);j++){
-        const r=point(l,t+increment*j)
-        cylinder(offset(p,0,r.y-p.y,0),.12,.115,brass)
-        const brace=box(offset(r,out.x*.5,-.128,out.z*.5),.96,.085,.142,pewter)
-        brace.rotation.y=Math.atan2(-out.z,out.x)
-      }
+  for(const column of supports(twin)){
+    const p=V(...column.p)
+    cylinder(V(p.x,p.y*.5,p.z),.095,p.y+.29,pewter)
+    cylinder(V(p.x,.136,p.z),.185,.17,pewter,.295)
+    cylinder(offset(p,0,.16,0),.103,.075,ivory)
+    for(const center of column.braces){
+      const r=V(...center),out=p.clone().sub(r)
+      cylinder(offset(p,0,r.y-p.y,0),.12,.115,brass)
+      const brace=box(offset(r,out.x*.5,-.128,out.z*.5),.83,.085,.142,pewter)
+      brace.rotation.y=Math.atan2(-out.z,out.x)
     }
   }
-  for(let j=0;j<7;j++){
-    const t=.944+.044*(j+.5)/7
-    const p=point(0,t,-.432)
-    cylinder(V(p.x,p.y*.5,p.z),.077,p.y+.1,pewter)
-    cylinder(V(p.x,.136,p.z),.147,.17,pewter,.245)
-  }
-  const inlet=point(0,0),catcher=point(0,1)
+  const join=point(0,fork(twin))
+  cylinder(offset(join,0,-.12,0),.432,.15,brass)
+  const inlet=point(0,0),cups=[point(0,1),point(1,1)]
   for(let sign of [-1,1]){
     cylinder(offset(inlet,0,-.45,sign*.32),.064,1.02,pewter)
-    cylinder(offset(catcher,sign*.38,-.268,0),.07,.63,pewter)
+    for(const catcher of cups)cylinder(offset(catcher,sign*.38,-.268,0),.07,.63,pewter)
   }
-  for(let [p,r] of [[inlet,.59],[catcher,.66]]){
+  for(let [p,r] of [[inlet,.65],...cups.map(p=>[p,.755])]){
     cylinder(offset(p,0,-.069,0),r,.153,pewter)
     cylinder(offset(p,0,.012,0),r*.87,.021,0x102539)
     torus(offset(p,0,.047,0),r*.88,.087,brass)
@@ -295,9 +286,10 @@ function batchCourse(){
   return mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,userData:{transient:true}}),V())
 }
 function frameTower(home){
+  travel=[distances(0,twin),distances(1,twin)]
   heightScale=mobile&&!home?1.27:1
-  const target=V(-.38,4.6*heightScale,.1)
-  camera.position.copy(target).add(V(-10.4,18.6,29))
+  const target=V(twin?0:-.38,4.6*heightScale,.1)
+  camera.position.copy(target).add(V(twin?0:mobile&&!home?-5.4:-10.4,twin?16:18.6,29))
   camera.lookAt(target);camera.updateMatrixWorld();camera.clearViewOffset()
   camera.aspect=w/h;camera.fov=28;camera.updateProjectionMatrix()
   makeTower()
@@ -320,7 +312,8 @@ function frameTower(home){
   starts=[0,1].map(l=>project(track(l,0)));ends=[0,1].map(l=>project(track(l,1)))
 }
 
-export function layout(home,tower=spiral,desert=canyon){
+export function layout(home,tower=spiral,desert=canyon,mirror=twin){
+  twin=mirror
   canyon=desert
   spiral=tower
   w=innerWidth;h=innerHeight;mobile=w<=h
@@ -400,7 +393,7 @@ function position(b){
 export function ballPoint(b){return project(position(b))}
 export function inlet(l){return starts[l]}
 export function outlet(l){return ends[l]}
-export function radius(){if(spiral)return Math.max(40,Math.min(h*.09,75));return Math.max(39,Math.min(82,(ends[1].x-ends[0].x)*.27))}
+export function radius(){if(spiral)return Math.min(Math.max(40,Math.min(h*.085,75)),Math.hypot(ends[0].x-ends[1].x,ends[0].y-ends[1].y)*.48);return Math.max(39,Math.min(82,(ends[1].x-ends[0].x)*.27))}
 export function burst(l){
   for(let i=0;i<16;i++){
     const obj=mesh(new T.OctahedronGeometry(width*.089),i%3?white:0xffdf19,track(l,0))
@@ -420,7 +413,7 @@ export function draw(balls,dt,now){
     sphere.material=spiral?darkBall:ballPaint[b.lane];sphere.visible=true
     sphere.position.copy(b.drag?atScreen(b.drag.x,b.drag.y):pos)
     sphere.rotation.set(b.progress*38+.7,b.progress*9+.6,Math.sin(b.progress*13)*.95)
-    sphere.scale.setScalar(b.drag?1.1:1)
+    sphere.scale.setScalar(b.drag?(spiral&&mobile?1.45:1.1):spiral&&b.progress>=1?1.3:1)
     if(!b.drag){
       shadow.visible=!spiral;shadow.rotation.x=-1.26
       shadow.position.copy(offset(pos,.054,-.41*width,.02))
