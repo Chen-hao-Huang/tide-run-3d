@@ -1,6 +1,6 @@
 // Scenery layer. Coordinates are in CSS pixels so the shore keeps its scale
 // when the device's pixel ratio changes.
-export function lagoon(ctx,w,h,mobile,home){
+export function lagoon(ctx,w,h,mobile,home,canyon){
   const c=ctx, unit=Math.min(w,h), horizon=h*(mobile?.202:.225)
   let seed=748
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -18,6 +18,11 @@ export function lagoon(ctx,w,h,mobile,home){
     c.closePath();c.fill()
   }
   c.fillStyle=gradient(0,horizon,'#148bf0','#4accff','#b4f6ff');c.fillRect(0,0,w,horizon+1)
+  if(canyon){
+    c.fillStyle=gradient(0,horizon,'#8e559a','#ff8581','#ffca6d')
+    c.fillRect(0,0,w,horizon)
+    oval(.36*w,.142*h,.053*unit,.053*unit,'#ffe998')
+  }
   function cloud(x,y,s){
     c.save();c.translate(x,y);c.scale(s,s)
     c.fillStyle=gradient(-55,5,'#fff','#fff','#d4f5ff')
@@ -34,7 +39,7 @@ export function lagoon(ctx,w,h,mobile,home){
   for(let k=0;k<2;k++){
     for(let i=0;i<w+unit*.25;){
       const r=unit*(.055+rand()*.12), y=horizon- r*(.1+rand()*.62)
-      c.fillStyle=k?'#41baca':'#77d4e3';c.beginPath();c.moveTo(i-r*1.4,horizon)
+      c.fillStyle=canyon?(k?'#a34951':'#e26b4c'):k?'#41baca':'#77d4e3';c.beginPath();c.moveTo(i-r*1.4,horizon)
       c.bezierCurveTo(i-r*.43,horizon,i-r*.66,y,i-r*.25,y+r*.05)
       c.bezierCurveTo(i,y-r*.18,i+r*.2,y,i+r*.32,y+r*.06)
       c.bezierCurveTo(i+r*.7,y+r*.35,i+r*.6,horizon,i+r*1.4,horizon);c.fill()
@@ -42,6 +47,10 @@ export function lagoon(ctx,w,h,mobile,home){
     }
   }
   c.fillStyle=gradient(horizon,h,'#139ee1','#19d5e1','#0ad6cd','#00bfc6','#008ec0','#0575b4');c.fillRect(0,horizon,w,h)
+  if(canyon){
+    c.fillStyle=gradient(horizon,h,'#f6a352','#ea8443','#833b37','#442c44')
+    c.fillRect(0,horizon,w,h)
+  }
   c.fillStyle='#cbffff';c.fillRect(0,horizon,w,1.6)
   // Distorted cells of refracted light under the water.
   for(let i=0;i<Math.ceil(280*w/h);i++){
@@ -78,6 +87,18 @@ export function lagoon(ctx,w,h,mobile,home){
   }
   function isle(x,y,s,d){
     c.save();c.translate(x,y);c.scale(s*d,s)
+    if(canyon){
+      for(let i=0;i<3;i++){
+        let x=i*82-96,H=[96,146,77][i]
+        poly('#8b3b35',x-72,0,x-41,-H,x+20,-H,x+39,-42,x+71,0)
+        poly('#d9562b',x-72,0,x-41,-H,x-10,-H,x-24,0)
+        poly('#ff9443',x-47,-H,x+18,-H,x+24,-H+12,x-50,-H+12)
+        poly('#ff9443',x-57,-H*.5,x-17,-H*.5,x-20,-H*.5+8,x-61,-H*.5+8)
+      }
+      c.strokeStyle='#267960';c.lineWidth=15;c.lineCap='round'
+      c.beginPath();c.moveTo(58,16);c.lineTo(58,-37);c.moveTo(58,1);c.lineTo(39,-1);c.lineTo(39,-20);c.stroke()
+      c.restore();return
+    }
     oval(-7,9,165,30,'#61ffdc66');oval(0,4,151,24,'#c6ffff')
     oval(0,0,144,22,'#f7b459');oval(0,-5,141,22,'#ffe397')
     rock(-88,-7,1.4);rock(-42,-14,1.9);rock(90,-5,.72)
@@ -106,6 +127,7 @@ export function lagoon(ctx,w,h,mobile,home){
     const g=c.createRadialGradient(w*.2,h*.63,0,w*.2,h*.63,h*.38)
     g.addColorStop(0,'#00548b63');g.addColorStop(1,'#00548b00');c.fillStyle=g;c.fillRect(0,0,w,h)
   }
+  if(canyon)return
   for(let d of [1,-1]){
     c.save();c.translate(d===1?0:w,h);c.scale(d*base*(mobile?.88:1.35),base*(mobile?.88:1.35))
     for(const [angle,col,light] of [[-.98,'#006151','#009c54'],[-.64,'#039146','#80d72a'],[-.27,'#006756','#21b540'],[.07,'#004f4d','#008843']]){

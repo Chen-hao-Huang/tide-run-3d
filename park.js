@@ -1,3 +1,6 @@
+import {route,rail,distances} from './tower.js'
+const travel=[distances(0),distances(1)]
+let canyon=false,heightScale=1,spiral=false
 import * as T from './assets/three.module.min.js'
 import {lagoon} from './lagoon.js'
 
@@ -47,6 +50,11 @@ function atScreen(x,y){
   return pt.sub(camera.position).normalize().multiplyScalar(23).add(camera.position)
 }
 function track(lane,t){
+  if(spiral)return V(...route(lane,t)).multiply(V(1,heightScale,1))
+  if(canyon){
+    const a=5*PI*t
+    return V((lane?1:-1)*(span+amplitude*Math.sin(a)*(1+.17*Math.cos(a)**2)),6.72-5.75*t,(t-.5-.57*Math.sin(2*a)/(10*PI))*length)
+  }
   const x=(lane?1:-1)*(span+amplitude*Math.sin(4*PI*t))
   return V(x,6.72-5.75*t,(t-.5-.38*Math.sin(8*PI*t)/(8*PI))*length)
 }
@@ -67,7 +75,7 @@ function chute(l){
   ]
   let pos=[],cols=[],idx=[],rails=[[],[]],n=section.length
   for(let i=0;i<=sections;i++){
-    const t=.026+.948*i/sections,p=track(l,t),{right,up}=cross(l,t)
+    const cut=canyon?.018:.026,t=cut+(1-2*cut)*i/sections,p=track(l,t),{right,up}=cross(l,t)
     p.y-=Math.max(0,1-Math.min(i,sections-i)/11)*.42*width
     section.forEach(([x,y,col],j)=>{
       const v=p.clone().addScaledVector(right,x*r).addScaledVector(up,y*r)
@@ -83,7 +91,7 @@ function chute(l){
   mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,userData:{transient:true}}),V())
   rails.forEach(pts=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),420,.097*r,8,false),white,V()))
   // Painted direction markings in the bed of the slide.
-  for(let t of [.238,.488,.738]){
+  for(let t of (canyon?[.19,.39,.59,.79]:[.238,.488,.738])){
     for(let j=0;j<2;j++){
       const a=t+j*.013, {right,up}=cross(l,a),p=track(l,a).addScaledVector(up,-.255*r)
       const forward=right.clone().cross(up)
@@ -161,7 +169,7 @@ function shadows(c){
     c.stroke()
   }
   c.restore()
-  for(let l=0;l<2;l++)for(let t of [.125,.375,.625,.875]){
+  for(let l=0;l<2;l++)for(let t of (canyon?[.1,.3,.5,.7,.9]:[.125,.375,.625,.875])){
     const p=track(l,t), q=project(V(p.x,0,p.z)),s=Math.abs(q.x-project(V(p.x+.47,0,p.z)).x)
     c.strokeStyle='#cbffffa6';c.lineWidth=2;c.beginPath();c.ellipse(q.x,q.y,s,s*.32,0,.18,5.5);c.stroke()
   }
@@ -186,27 +194,141 @@ const shade=texture(c=>{
   c.fillStyle=g;c.fillRect(0,0,512,256)
 })
 const contact=new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,side:T.DoubleSide})
+const darkBall=new T.MeshPhongMaterial({color:0x121627,shininess:45,specular:0xffffff})
 function createBall(l){
   const sphere=mesh(new T.SphereGeometry(.505*width,40,28),ballPaint[l],V())
   const shadow=mesh(new T.PlaneGeometry(3.2*width,1.6*width),contact,V())
-  const countdown=mesh(new T.RingGeometry(width*1.075,width*1.19,96,1,PI/2),new T.MeshBasicMaterial({color:0xffffff,userData:{transient:true}}),V())
+  const countdown=mesh(new T.RingGeometry(width*(spiral?1.22:1.075),width*(spiral?1.42:1.19),96,1,PI/2),new T.MeshBasicMaterial({color:0xffffff,userData:{transient:true}}),V())
   countdown.visible=false;shadow.visible=false;return {sphere,shadow,countdown}
 }
 function buildGuide(l){
   const ring=torus(offset(track(l,0),0,.13,0),1.19*width,.067*width,new T.MeshBasicMaterial({color:0xffff77,userData:{transient:true}}),-.92)
   return ring
 }
-export function layout(home){
+function makeTower(){
+  const ivory=0xffedc6, pewter=0x718490, brass=0xf6b248
+  const point=(l,t,s=0)=>V(...rail(l,t,s))
+  const board=V(-.4,-.22,.34)
+  box(board,10.6,.36,10.5,0x834328)
+  for(let i=0;i<14;i++)box(offset(board,0,.225,(i-6.5)*.743),10.52,.104,.733,[0xc48241,0xe19750,0xd48c43][i%3])
+  for(const x of [-5.3,4.5])for(const z of [-4.51,5.14])cylinder(V(x,.066,z),.075,.05,brass)
+  for(let l=0;l<2;l++){
+    const start=l?.485:0
+    for(let sign of [-1,1]){
+      const n=l?425:1250
+      const pts=Array.from({length:n+1},(_,k)=>point(l,start+(1-start)*k/n,sign*.232))
+      const path=new T.CatmullRomCurve3(pts)
+      mesh(new T.TubeGeometry(path,n,.056,8,false),ivory,V())
+    }
+    // Narrow U-shaped rail ties under the rolling surface.
+    for(let t=start+.021;t<.996;t+=!l&&t>.925?.004:.019){
+      const p=point(l,t),q=point(l,t,.23).sub(p)
+      let tie=box(offset(p,0,-.125,0),.6,.085,.142,pewter)
+      tie.rotation.y=Math.atan2(-q.z,q.x)
+      for(let s of [-1,1]){
+        const clip=box(offset(p,s*q.x,-.057,s*q.z),.134,.185,.14,0xded3b7)
+        clip.rotation.y=tie.rotation.y
+      }
+    }
+  }
+  // Three sets of stanchions, with collars at each revolution.
+  for(let [l,start,increment] of [[0,.025,.184],[0,.562,.1472],[1,.562,.1472]]){
+    for(let i=0;i<4;i++){
+      const t=start+increment*(.07+i*.25),p=point(l,t,.43)
+      const center=point(l,t),out=p.clone().sub(center)
+      if(Math.hypot(p.x+.28,p.z-2)<.35)continue
+      cylinder(V(p.x,p.y*.5,p.z),.095,p.y+.29,pewter)
+      cylinder(V(p.x,.136,p.z),.185,.17,pewter,.295)
+      cylinder(offset(p,0,.16,0),.103,.075,ivory)
+      for(let j=0;j<(i<2?3:2);j++){
+        const r=point(l,t+increment*j)
+        cylinder(offset(p,0,r.y-p.y,0),.12,.115,brass)
+        const brace=box(offset(r,out.x*.5,-.128,out.z*.5),.96,.085,.142,pewter)
+        brace.rotation.y=Math.atan2(-out.z,out.x)
+      }
+    }
+  }
+  for(let j=0;j<7;j++){
+    const t=.944+.044*(j+.5)/7
+    const p=point(0,t,-.432)
+    cylinder(V(p.x,p.y*.5,p.z),.077,p.y+.1,pewter)
+    cylinder(V(p.x,.136,p.z),.147,.17,pewter,.245)
+  }
+  const inlet=point(0,0),catcher=point(0,1)
+  for(let sign of [-1,1]){
+    cylinder(offset(inlet,0,-.45,sign*.32),.064,1.02,pewter)
+    cylinder(offset(catcher,sign*.38,-.268,0),.07,.63,pewter)
+  }
+  for(let [p,r] of [[inlet,.59],[catcher,.66]]){
+    cylinder(offset(p,0,-.069,0),r,.153,pewter)
+    cylinder(offset(p,0,.012,0),r*.87,.021,0x102539)
+    torus(offset(p,0,.047,0),r*.88,.087,brass)
+    torus(offset(p,0,.083,0),r*.75,.03,ivory)
+  }
+  for(let s of [-1,1])box(offset(inlet,s*.15,.66,0),.439,.139,.159,0xffcf15).rotation.z=s*.67
+}
+// Bake transforms into one indexed geometry and keep the depth buffer live
+// for the balls that pass behind other levels of the tower.
+function batchTower(){
+  let pos=[],normal=[],cols=[],indices=[]
+  const parts=park.children.filter(o=>o.isMesh)
+  for(const part of parts){
+    part.updateMatrix()
+    const geo=part.geometry.applyMatrix4(part.matrix),at=geo.attributes,base=pos.length/3
+    for(let i=0;i<at.position.count;i++){
+      pos.push(at.position.getX(i),at.position.getY(i),at.position.getZ(i))
+      normal.push(at.normal.getX(i),at.normal.getY(i),at.normal.getZ(i))
+      cols.push(part.material.color.r,part.material.color.g,part.material.color.b)
+    }
+    for(let i=0;i<geo.index.count;i++)indices.push(base+geo.index.getX(i))
+    park.remove(part);geo.dispose()
+  }
+  const geo=new T.BufferGeometry()
+  for(const [key,arr] of [['position',pos],['normal',normal],['color',cols]])geo.setAttribute(key,new T.Float32BufferAttribute(arr,3))
+  geo.setIndex(indices)
+  return mesh(geo,new T.MeshPhongMaterial({vertexColors:true,userData:{transient:true}}),V())
+}
+function frameTower(home){
+  heightScale=mobile&&!home?1.27:1
+  const target=V(-.38,4.6*heightScale,.1)
+  camera.position.copy(target).add(V(-10.4,18.6,29))
+  camera.lookAt(target);camera.updateMatrixWorld();camera.clearViewOffset()
+  camera.aspect=w/h;camera.fov=28;camera.updateProjectionMatrix()
+  makeTower()
+  const bulk=batchTower()
+  if(mobile&&!home)bulk.geometry.scale(1,1.27,1)
+  const coords=bulk.geometry.attributes.position,q=V()
+  let x0=w,y0=h,x1=0,y1=0
+  for(let i=0;i<coords.count;i++){
+    const {x,y}=project(q.fromBufferAttribute(coords,i))
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+  }
+  const a=home?(mobile?.217:.06):Math.max(.117,Math.min(.24,96/h))
+  const b=home?(mobile?.764:.977):1-Math.max(.074,Math.min(.2,68/h))
+  const scale=Math.min(h*(b-a)/(y1-y0),w*(home&&!mobile?.582:.96)/(x1-x0))
+  camera.fov=Math.atan(Math.tan(14*PI/180)/scale)*360/PI
+  camera.setViewOffset(w,h,(x0+x1-w)*.5*scale+(home&&!mobile?-.18*w:0),(y0+y1-h)*.5*scale+(1-a-b)*.5*h,w,h)
+  camera.updateProjectionMatrix()
+  actors=group=park;park=null
+  guides=[buildGuide(0),buildGuide(1)]
+  starts=[0,1].map(l=>project(track(l,0)));ends=[0,1].map(l=>project(track(l,1)))
+}
+
+export function layout(home,tower=spiral,desert=canyon){
+  canyon=desert
+  spiral=tower
   w=innerWidth;h=innerHeight;mobile=w<=h
   const ratio=Math.min(2.35,devicePixelRatio,Math.sqrt(3000000/(w*h)))
   staticLayer.width=Math.round(w*ratio);staticLayer.height=Math.round(h*ratio)
   const ctx=staticLayer.getContext('2d')
-  ctx.scale(ratio,ratio);lagoon(ctx,w,h,mobile,home)
+  ctx.scale(ratio,ratio);lagoon(ctx,w,h,mobile,home,canyon)
   gpu.setPixelRatio(ratio);gpu.setSize(w,h,false)
   free(park);free(actors);pieces=[];sparks=[]
   park=group=lit()
+  if(spiral){width=.572;return frameTower(home)}
   const aspect=w/h, tall=mobile&&aspect<.68
   length=tall?(home?12.7:16.2):11.8
+  if(canyon)length+=.9
   const stretch=mobile?Math.min(1.31,aspect*(home?2.25:1.95)):Math.min(1.53,aspect*(home?.86:1.3))
   width=Math.max(.76,Math.min(1.24,stretch**.65))
   span=2.77*stretch;amplitude=1.54*stretch;trackRadius=.59*width
@@ -217,8 +339,8 @@ export function layout(home){
   camera.clearViewOffset()
   camera.aspect=aspect;camera.fov=26;camera.updateProjectionMatrix()
   const a=project(track(0,0)),b=project(track(0,1))
-  const edge=project(track(1,.625)).x-w/2+Math.abs(project(V(trackRadius*1.5,0,3)).x-w/2)
-  const top=home?(mobile?.21:.144):Math.max(.17,Math.min(.25,106/h))
+  const edge=project(track(1,canyon?.9:.625)).x-w/2+Math.abs(project(V(trackRadius*1.5,0,3)).x-w/2)
+  const top=home?(mobile?.253:.144):Math.max(.17,Math.min(.25,106/h))
   const bottom=home?(mobile?.708:.885):1-Math.max(.125,Math.min(.23,83/h))
   const factor=Math.min((bottom-top)*h/(b.y-a.y),w*(mobile?.472:home?.289:.46)/edge)
   camera.fov=360/PI*Math.atan(Math.tan(13*PI/180)/factor);camera.updateProjectionMatrix()
@@ -230,7 +352,7 @@ export function layout(home){
   deck(0);deck(1)
   for(let l=0;l<2;l++){
     chute(l);station(l,0);station(l,1)
-    for(let t of [.125,.375,.625,.875])support(l,t)
+    for(let t of (canyon?[.1,.3,.5,.7,.9]:[.125,.375,.625,.875]))support(l,t)
   }
   gpu.render(park,camera)
   ctx.drawImage(canvas,0,0,w,h)
@@ -253,6 +375,10 @@ export function layout(home){
   })
 }
 function position(b){
+  if(spiral){
+    const n=b.progress*1000,i=Math.min(999,Math.floor(n)),lut=travel[b.lane]
+    return offset(track(b.lane,T.MathUtils.lerp(lut[i],lut[i+1],n-i)),0,.23,0)
+  }
   let f=Math.min(999.999,b.progress*1000),k=Math.floor(f),lane=lanes[b.lane]
   const t=b.progress>=1?1:T.MathUtils.lerp(lane[k],lane[k+1],f-k)
   const p=track(b.lane,t),{up}=cross(b.lane,t)
@@ -262,7 +388,7 @@ function position(b){
 export function ballPoint(b){return project(position(b))}
 export function inlet(l){return starts[l]}
 export function outlet(l){return ends[l]}
-export function radius(){return Math.max(39,Math.min(82,(ends[1].x-ends[0].x)*.27))}
+export function radius(){if(spiral)return Math.max(40,Math.min(h*.09,75));return Math.max(39,Math.min(82,(ends[1].x-ends[0].x)*.27))}
 export function burst(l){
   for(let i=0;i<16;i++){
     const obj=mesh(new T.OctahedronGeometry(width*.089),i%3?white:0xffdf19,track(l,0))
@@ -279,12 +405,12 @@ export function draw(balls,dt,now){
   balls.forEach((b,i)=>{
     const {sphere,shadow,countdown}=pieces[i]??=createBall(b.lane)
     const pos=position(b)
-    sphere.material=ballPaint[b.lane];sphere.visible=true
+    sphere.material=spiral?darkBall:ballPaint[b.lane];sphere.visible=true
     sphere.position.copy(b.drag?atScreen(b.drag.x,b.drag.y):pos)
     sphere.rotation.set(b.progress*38+.7,b.progress*9+.6,Math.sin(b.progress*13)*.95)
     sphere.scale.setScalar(b.drag?1.1:1)
     if(!b.drag){
-      shadow.visible=true;shadow.rotation.x=-1.26
+      shadow.visible=!spiral;shadow.rotation.x=-1.26
       shadow.position.copy(offset(pos,.054,-.41*width,.02))
       if(b.progress>=1){
         countdown.visible=true
